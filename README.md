@@ -233,7 +233,7 @@ NOTION_ACCOUNTS='[
 
 ## 许可证
 
-MIT License — 开源免费，欢迎二次开发。
+Apache-2.0 license — 开源免费，欢迎二次开发。
 
 ---
 
