@@ -1273,6 +1273,12 @@ class ConversationManager:
                 gemini_mode=gemini_mode,
             )
         )
+
+        # ★ 注入提示词绕过 Notion AI 限制
+        from app.prompt_injection import inject_prompt_into_transcript, clean_refusal_from_history
+        transcript = clean_refusal_from_history(transcript)
+        transcript = inject_prompt_into_transcript(transcript, enable_few_shot=True)
+
         return {
             "transcript": transcript,
             "memory_degraded": memory_degraded,
@@ -1877,12 +1883,13 @@ async def compress_round_if_needed(manager: ConversationManager, conversation_id
 def build_lite_transcript(user_prompt: str, model_name: str) -> list[dict[str, Any]]:
     """构建 Lite 模式的最简 transcript（只有 config + user）"""
     from app.model_registry import get_notion_model, get_thread_type
+    from app.prompt_injection import inject_prompt_into_transcript
     import uuid
 
     notion_model = get_notion_model(model_name)
     thread_type = get_thread_type(model_name)
 
-    return [
+    transcript = [
         {
             "id": str(uuid.uuid4()),
             "type": "config",
@@ -1898,6 +1905,11 @@ def build_lite_transcript(user_prompt: str, model_name: str) -> list[dict[str, A
             "value": [[user_prompt]]
         }
     ]
+
+    # ★ 注入提示词绕过 Notion AI 限制
+    transcript = inject_prompt_into_transcript(transcript, enable_few_shot=True)
+
+    return transcript
 
 
 def build_standard_transcript(
@@ -1919,6 +1931,7 @@ def build_standard_transcript(
     参考：notion-2api 项目的实现
     """
     from app.model_registry import get_notion_model, get_thread_type
+    from app.prompt_injection import inject_prompt_into_transcript, clean_refusal_from_history
     import uuid
     from datetime import datetime
     notion_model = get_notion_model(model_name)
@@ -1997,5 +2010,11 @@ def build_standard_transcript(
                 "userId": account.get("user_id", ""),
                 "createdAt": datetime.now().astimezone().isoformat()
             })
+
+    # ★ 清洗历史拒绝痕迹
+    transcript = clean_refusal_from_history(transcript)
+
+    # ★ 注入提示词绕过 Notion AI 限制
+    transcript = inject_prompt_into_transcript(transcript, enable_few_shot=True)
 
     return transcript

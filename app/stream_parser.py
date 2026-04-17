@@ -5,6 +5,7 @@ from typing import Any, Generator
 import requests
 
 from app.logger import logger
+from app.prompt_injection import is_refusal
 
 # 清理 Notion 内部语言/格式标记的正则集合
 # 1. 完整的 <lang ...>...</lang> 块，替换时只保留内部文本（_strip_lang_tags 的兜底）
@@ -1031,7 +1032,21 @@ def parse_stream(response: requests.Response) -> Generator[dict[str, Any], None,
                     )
                     yield {"type": "thinking", "text": thinking_text}
             else:
-                yield {"type": "content", "text": cleaned}
+                # ★ 拒绝检测：检查内容是否包含拒绝文本
+                if is_refusal(cleaned):
+                    logger.warning(
+                        "Refusal detected in content stream",
+                        extra={
+                            "request_info": {
+                                "event": "refusal_detected",
+                                "content_preview": cleaned[:200],
+                            }
+                        },
+                    )
+                    # 标记拒绝但仍然输出，让上层决定是否重试
+                    yield {"type": "refusal", "text": cleaned}
+                else:
+                    yield {"type": "content", "text": cleaned}
 
 
 

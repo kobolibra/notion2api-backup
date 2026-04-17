@@ -393,6 +393,24 @@ def _create_lite_stream_generator(
                     authoritative_final_source_type = str(item.get("source_type", "") or "")
                 continue
 
+            # ★ 拒绝检测：抛出异常触发重试
+            if item_type == "refusal":
+                refusal_text = item.get("text", "")
+                logger.warning(
+                    "Lite stream: Refusal detected, triggering retry",
+                    extra={
+                        "request_info": {
+                            "event": "lite_stream_refusal",
+                            "refusal_preview": refusal_text[:200],
+                        }
+                    },
+                )
+                from app.notion_client import NotionUpstreamError
+                raise NotionUpstreamError(
+                    "Notion AI refused the request (identity/tool restriction detected)",
+                    retriable=True,
+                )
+
             # Lite 模式忽略 thinking 和 search
             if item_type in ("thinking", "search"):
                 continue
@@ -787,6 +805,24 @@ async def _handle_lite_request(
                         authoritative_final_content = final_text
                         authoritative_final_source_type = str(item.get("source_type", "") or "")
                     continue
+
+                # ★ 拒绝检测：触发重试
+                if item_type == "refusal":
+                    refusal_text = item.get("text", "")
+                    logger.warning(
+                        "Lite mode: Refusal detected, triggering retry",
+                        extra={
+                            "request_info": {
+                                "event": "lite_refusal_retry",
+                                "attempt": attempt,
+                                "refusal_preview": refusal_text[:200],
+                            }
+                        },
+                    )
+                    raise NotionUpstreamError(
+                        "Notion AI refused the request (identity/tool restriction detected)",
+                        retriable=True,
+                    )
 
                 # Lite 模式忽略 thinking 和 search
                 if item_type in ("thinking", "search"):
@@ -1252,7 +1288,7 @@ async def create_chat_completion(
                                 # Keep buffer manageable (max 40 recent chunks)
                                 if len(recent_thinking_buffer) > 40:
                                     recent_thinking_buffer.pop(0)
-                                
+
                                 if not assistant_started:
                                     assistant_started = True
                                     yield _build_stream_chunk(
@@ -1268,6 +1304,26 @@ async def create_chat_completion(
                                         thinking=thinking_text,
                                     )
                             continue
+
+                        # ★ 拒绝检测：检查是否为拒绝响应
+                        if item_type == "refusal":
+                            refusal_text = item.get("text", "")
+                            logger.warning(
+                                "Refusal detected in stream, triggering retry",
+                                extra={
+                                    "request_info": {
+                                        "event": "refusal_retry_triggered",
+                                        "conversation_id": conversation_id,
+                                        "attempt": attempt,
+                                        "refusal_preview": refusal_text[:200],
+                                    }
+                                },
+                            )
+                            # 抛出可重试错误，触发外层重试逻辑
+                            raise NotionUpstreamError(
+                                "Notion AI refused the request (identity/tool restriction detected)",
+                                retriable=True,
+                            )
 
                         if item_type != "content":
                             continue
