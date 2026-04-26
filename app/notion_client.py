@@ -1,3 +1,4 @@
+import os
 import threading
 import time
 import uuid
@@ -255,7 +256,7 @@ class NotionOpusAPI:
             "x-notion-space-id": self.space_id,
             "x-notion-active-user-header": self.user_id,
             "notion-audit-log-platform": "web",
-            "notion-client-version": "23.13.20260228.0625",
+            "notion-client-version": os.environ.get("NOTION_CLIENT_VERSION", "23.13.20260228.0625"),
             "origin": "https://www.notion.so",
             "referer": "https://www.notion.so/ai",
         }
