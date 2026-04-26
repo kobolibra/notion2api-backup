@@ -41,10 +41,11 @@ def is_gemini_model(model_name: str) -> bool:
 
 
 def get_thread_type(model_name: str) -> str:
-    # 全部走 markdown-chat 通道，避开 workflow 上更严格的提示注入扫描与身份强制。
-    # 变更原因：Notion 后端在 workflow 通道上识别并拦截 cursor2api 风格的
-    # transcript 注入，导致所有绑定 workflow 的模型都返回广告词。
-    return "markdown-chat"
+    # 回退到原始逻辑：真实浏览器对普通 AI 对话使用 workflow，
+    # Gemini 系列使用 markdown-chat。强制统一会偏离真实浏览器指纹。
+    if is_gemini_model(model_name):
+        return "markdown-chat"
+    return "workflow"
 
 
 def get_standard_model(model_name: str) -> str:

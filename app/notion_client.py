@@ -15,6 +15,16 @@ from app.stream_parser import parse_stream
 # 禁用 SSL 警告
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
+# 默认浏览器指纹——跟随主流 Chrome 版本。
+# 生产环境建议设置 NOTION_USER_AGENT 等环境变量使之与真实浏览器保持一致。
+_DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36"
+)
+_DEFAULT_SEC_CH_UA = '"Google Chrome";v="147", "Not.A/Brand";v="8", "Chromium";v="147"'
+_DEFAULT_SEC_CH_UA_PLATFORM = '"macOS"'
+_DEFAULT_SEC_CH_UA_MOBILE = "?0"
+
 
 class NotionUpstreamError(RuntimeError):
     """Notion 上游请求失败或返回异常内容。"""
@@ -252,7 +262,10 @@ class NotionOpusAPI:
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/x-ndjson",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+            "User-Agent": os.environ.get("NOTION_USER_AGENT", _DEFAULT_USER_AGENT),
+            "sec-ch-ua": os.environ.get("NOTION_SEC_CH_UA", _DEFAULT_SEC_CH_UA),
+            "sec-ch-ua-mobile": os.environ.get("NOTION_SEC_CH_UA_MOBILE", _DEFAULT_SEC_CH_UA_MOBILE),
+            "sec-ch-ua-platform": os.environ.get("NOTION_SEC_CH_UA_PLATFORM", _DEFAULT_SEC_CH_UA_PLATFORM),
             "x-notion-space-id": self.space_id,
             "x-notion-active-user-header": self.user_id,
             "notion-audit-log-platform": "web",
@@ -261,13 +274,17 @@ class NotionOpusAPI:
             "referer": "https://www.notion.so/ai",
         }
 
+        # generateTitle 跟随真实浏览器行为：新建 thread 才让服务端生成标题，复用时为 False。
+        generate_title = bool(should_create_thread)
+
         payload = {
             "traceId": trace_id,
             "spaceId": self.space_id,
             "threadId": thread_id,
             "threadType": thread_type,
             "createThread": request_profile["create_thread"],
-            "generateTitle": True,
+            "createdSource": "ai_module",
+            "generateTitle": generate_title,
             "saveAllThreadOperations": True,
             "setUnreadState": True,
             "isPartialTranscript": request_profile["is_partial_transcript"],
