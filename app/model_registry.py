@@ -41,6 +41,8 @@ def is_gemini_model(model_name: str) -> bool:
 
 
 def get_thread_type(model_name: str) -> str:
+    # 回退到原始逻辑：真实浏览器对普通 AI 对话使用 workflow，
+    # Gemini 系列使用 markdown-chat。强制统一会偏离真实浏览器指纹。
     if is_gemini_model(model_name):
         return "markdown-chat"
     return "workflow"
